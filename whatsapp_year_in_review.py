@@ -289,10 +289,66 @@ def keep_word(w: str) -> bool:
     return len(w) >= 3 and w not in STOPWORDS and "'" not in w
 
 
+# Réactions écrites : l'export ne contient pas les réactions WhatsApp (👍 ❤️ posés sur un
+# message), on repère donc les réponses courtes qui en tiennent lieu.
+REACT_RE = re.compile(
+    r"(?i)\b(?:bravo|f[ée]licitations?|magnifique|g[ée]nial|incroyable|superbe|splendide|sublime"
+    r"|canon|wa+o+u+h?|wo+w|ou+a+h+|omg|j'adore|adore|love|[ée]norme|ouf"
+    r"|dingue|chapeau|la classe|styl[ée]e?|bien jou[ée]|respect|cute|trop styl[ée]"
+    r"|trop (?:beau|belle|bien|bon|bonne|mignon|mignonne|chou|cool|fort|forte|dr[ôo]le|styl[ée])"
+    r"|oh+ ?l[àa] ?l[àa]|o+h+|a+w+)\b|\+1")
+ALBUM_KINDS = ("photo", "video", "media", "gif")
+ALBUM_GAP = timedelta(minutes=3)
+REACTION_WINDOW = timedelta(hours=3)
+
+
+def group_events(msgs: list) -> list:
+    """Regroupe en un seul « envoi » les photos/vidéos envoyées en rafale par la même personne."""
+    events: list[list] = []
+    for m in msgs:
+        if events:
+            cur = events[-1]
+            last = cur[-1]
+            if (m.who == last.who and m.kind in ALBUM_KINDS and cur[0].kind in ALBUM_KINDS
+                    and m.ts - last.ts <= ALBUM_GAP):
+                cur.append(m)
+                continue
+        events.append([m])
+    return events
+
+
+def is_reaction(ev: list) -> bool:
+    """Réponse qui tient lieu de réaction : rire, « bravo », « trop beau », emoji seul, sticker…"""
+    if len(ev) > 1:
+        return False
+    m = ev[0]
+    if m.kind in ("sticker", "gif"):
+        return True
+    if m.kind != "text":
+        return False
+    n = len(m.text.split())
+    if n <= 30 and (LAUGH_RE.search(m.text) or REACT_RE.search(m.text)):
+        return True
+    rest = re.sub(r"[\W_]+", "", EMOJI_RE.sub("", m.text))
+    return n <= 8 and bool(EMOJI_RE.search(m.text)) and not rest
+
+
+def is_short_reaction(ev: list) -> bool:
+    return is_reaction(ev) and (ev[0].kind != "text" or len(ev[0].text.split()) <= 8)
+
+
+def can_trigger(ev: list) -> bool:
+    """Un envoi qui peut « recevoir » des réactions : un album, un média, ou un vrai message."""
+    m = ev[0]
+    if len(ev) > 1 or m.kind in ("photo", "video", "media", "audio", "poll", "doc"):
+        return True
+    return m.kind == "text" and len(m.text.split()) >= 3
+
+
 # --------------------------------------------------------------------------- #
 #  Lecture de l'export
 # --------------------------------------------------------------------------- #
-INVISIBLE = "\u200e\u200f\u202a\u202b\u202c\u202d\u202e\ufeff"
+INVISIBLE = "\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\ufeff"
 HEADER_RE = re.compile(
     r"^\[?(?P<d>\d{1,4}[./-]\d{1,2}[./-]\d{1,4}),?\s+(?:à\s+|at\s+)?"
     r"(?P<t>\d{1,2}[:.h]\d{2}(?:[:.]\d{2})?)"
@@ -353,7 +409,7 @@ class Msg:
 def classify(raw: str) -> tuple[str, str, bool]:
     lrm = raw[:1] in INVISIBLE
     t = raw.strip(INVISIBLE + " \n")
-    t = t.replace("\u200e", "")
+    t = re.sub("[\u200e\u200f\u202a-\u202e\u2066-\u2069]", "", t)  # marques de sens, mentions @
     edited = False
     m = EDITED_RE.search(t)
     if m:
@@ -561,8 +617,6 @@ def analyse(msgs: list[Msg], year: int, title: str, export_end: date, gap_h: flo
     day_words: dict[date, Counter] = defaultdict(Counter)
     gap = timedelta(hours=gap_h)
     prev = None
-    run = 0
-    run_start = None
     for m in msgs:
         p = people.setdefault(m.who, Person(m.who))
         p.n += 1
@@ -596,13 +650,19 @@ def analyse(msgs: list[Msg], year: int, title: str, export_end: date, gap_h: flo
             p.starts += 1
         elif prev.who != m.who:
             p.replies.append((m.ts - prev.ts).total_seconds() / 60)
-        if prev is not None and prev.who == m.who:
+        prev = m
+
+    # rafales de la même personne, un album comptant pour un seul envoi
+    events = group_events(msgs)
+    run, run_start = 0, None
+    for k, ev in enumerate(events):
+        if k and events[k - 1][0].who == ev[0].who:
             run += 1
         else:
-            run, run_start = 1, m
+            run, run_start = 1, ev[0]
+        p = people[ev[0].who]
         if run > p.burst:
             p.burst, p.burst_ts = run, run_start.ts
-        prev = m
 
     ranking = sorted(people.values(), key=lambda p: -p.n)
     kinds, emojis, wordc = Counter(), Counter(), Counter()
@@ -631,7 +691,7 @@ def analyse(msgs: list[Msg], year: int, title: str, export_end: date, gap_h: flo
 
     st = Stats(year, title, msgs, people, ranking, len(msgs), sum(p.words for p in ranking), kinds,
                emojis, wordc, months, hours, wdays, heat, days, span, best, silence, {}, {})
-    st.highlights = find_highlights(st, day_words)
+    st.highlights = find_highlights(st, day_words, events)
     st.signature = signature_words(ranking, wordc)
     return st
 
@@ -658,55 +718,93 @@ def signature_words(ranking: list[Person], total: Counter) -> dict[str, str]:
     return out
 
 
-def find_highlights(st: Stats, day_words: dict) -> dict:
-    msgs = st.msgs
-    hl = {"first": msgs[0], "last": msgs[-1]}
+def find_highlights(st: Stats, day_words: dict, events: list) -> dict:
+    hl = {}
+    texts = [ev for ev in events if ev[0].kind == "text" and ev[0].text.strip()]
+    hl["first"] = texts[0] if texts else events[0]
+    hl["last"] = texts[-1] if texts else events[-1]
 
-    # jour le plus intense et ses mots-clés (tf-idf sur les jours)
-    day, n = st.days.most_common(1)[0]
+    # jour le plus intense, en envois (un album = 1), et ses mots-clés (tf-idf sur les jours)
+    ev_days = Counter(ev[0].ts.date() for ev in events)
+    day, n_ev = ev_days.most_common(1)[0]
+    n_media = sum(1 for m in st.msgs if m.ts.date() == day and m.kind in ALBUM_KINDS)
     df = Counter()
     for c in day_words.values():
         df.update(c.keys())
     nd = len(day_words) or 1
     scores = {w: c * math.log(nd / df[w]) for w, c in day_words.get(day, Counter()).items()
               if c >= 2 and df[w] < nd}
-    hl["busiest"] = (day, n, [w for w, _ in sorted(scores.items(), key=lambda x: -x[1])[:3]])
+    hl["busiest"] = {"day": day, "msgs": st.days[day], "media": n_media,
+                     "kw": [w for w, _ in sorted(scores.items(), key=lambda x: -x[1])[:3]]}
 
-    # le message qui a le plus fait rire : suivi d'éclats de rire d'autres personnes
-    best, best_score = None, 0.0
-    laugh = [bool(m.text and LAUGH_RE.search(m.text)) for m in msgs]
-    for i, m in enumerate(msgs):
-        if m.kind in ("deleted", "poll", "location", "contact"):
+    # réactions : chaque réponse-réaction (mdr, bravo, félicitations, ❤️, sticker…) est rattachée
+    # à l'envoi précédent le plus plausible d'une autre personne, dans les 3 heures :
+    # un album ou un média pèse plus qu'une réplique, un envoi proche plus qu'un lointain,
+    # et un mot en commun (« naissance », « gâteau »…) renforce le lien.
+    react = [is_reaction(ev) for ev in events]
+    short = [is_short_reaction(ev) for ev in events]
+    toks = [{w for m in ev if m.text for w in tokenize(m.text) if keep_word(w)} for ev in events]
+    credits: dict[int, list] = defaultdict(list)
+    for r, ev in enumerate(events):
+        if not react[r]:
             continue
-        if laugh[i] and len(m.text.split()) <= 4:
-            continue  # un « mdr » n'est pas une blague
-        n_l, who = 0, set()
-        for j in range(i + 1, min(i + 12, len(msgs))):
-            o = msgs[j]
-            if o.ts - m.ts > timedelta(minutes=15):
+        m = ev[0]
+        best_k, best_w, dist = None, 0.0, 0
+        for k in range(r - 1, max(-1, r - 80), -1):
+            if events[k][-1].ts < m.ts - REACTION_WINDOW:
                 break
-            if o.who != m.who and laugh[j]:
-                n_l += 1
-                who.add(o.who)
-        score = n_l + 0.5 * len(who)
-        if score > best_score:
-            best, best_score = (m, n_l), score
-    if best and best[1] >= 2:
-        hl["funniest"] = best
+            if short[k]:
+                continue
+            dist += 1
+            cand = events[k]
+            if cand[0].who == m.who or not can_trigger(cand):
+                continue
+            c0 = cand[0]
+            prior = 3.0 if (len(cand) > 1 or c0.kind != "text") else \
+                (2.0 if len(c0.text.split()) >= 12 else 1.0)
+            weight = prior * math.exp(-(dist - 1) / 6) * (2.0 if toks[r] & toks[k] else 1.0)
+            if weight > best_w:
+                best_k, best_w = k, weight
+        if best_k is not None:
+            credits[best_k].append((m.who, bool(m.text and LAUGH_RE.search(m.text))))
 
-    # plus long monologue
+    others = max(1, len(st.ranking) - 1)   # à deux, une seule personne peut réagir
+
+    def pick(laughs_only: bool, exclude=None):
+        best, best_score = None, 0
+        min_people = min(2 if laughs_only else 3, others)
+        for k, cr in credits.items():
+            if k == exclude:
+                continue
+            who = [w for w, laugh in cr if laugh or not laughs_only]
+            people = len(set(who))
+            if people < min_people or len(who) < 3:
+                continue  # trop peu de réactions pour en faire un moment fort
+            score = 2 * people + len(who)
+            if score > best_score:
+                best, best_score = (k, len(who), people), score
+        return best
+
+    reacted = pick(False)
+    if reacted:
+        hl["reacted"] = (events[reacted[0]], reacted[1], reacted[2])
+    funniest = pick(True, exclude=reacted[0] if reacted else None)
+    if funniest:
+        hl["funniest"] = (events[funniest[0]], funniest[1], funniest[2])
+
+    # plus long monologue (un album compte pour un envoi)
     p = max(st.ranking, key=lambda x: x.burst)
     hl["burst"] = (p.name, p.burst, p.burst_ts)
 
     # plus long message
-    longest = max((m for m in msgs if m.kind == "text"), key=lambda m: len(m.text.split()), default=None)
+    longest = max((m for m in st.msgs if m.kind == "text"), key=lambda m: len(m.text.split()), default=None)
     if longest is not None and len(longest.text.split()) >= 30:
         hl["longest"] = longest
 
     # le grand retour après le plus long silence
     if st.silence[0] >= 3:
         d = st.silence[2]
-        hl["comeback"] = (st.silence[0], next(m for m in msgs if m.ts.date() == d))
+        hl["comeback"] = (st.silence[0], next(ev for ev in events if ev[0].ts.date() == d))
     return hl
 
 
@@ -897,9 +995,14 @@ class Slide:
                                  width=2 if outline else 0)
 
     def emoji(self, x, y, seq, h, angle=0):
+        """Dessine un emoji tenant dans un carré h × h (les emojis larges sont réduits et centrés)."""
         g = T.emoji_at(seq, h)
         if g is None:
             return 0
+        if g.width > h:
+            h2 = max(8, round(h * h / g.width))
+            g = T.emoji_at(seq, h2)
+            y += (h - h2) / 2
         if angle:
             g = g.rotate(angle, resample=Image.BICUBIC, expand=True)
         self.img.paste(g, (round(x), round(y)), g)
@@ -961,16 +1064,34 @@ def card(s: Slide, y: float, icon: str | None, label: str, main: str | None = No
 
 
 def quote_of(m: Msg, quotes: bool) -> str | None:
-    if not quotes:
-        return None
+    """Extrait d'un message ; sans citations, seuls les médias sont décrits (« une photo »)."""
     if m.kind == "text":
+        if not quotes:
+            return None
         return m.text if len(m.text) <= 220 else m.text[:217].rsplit(" ", 1)[0] + "…"
     lab = MEDIA_LABEL.get(m.kind, "un message")
-    return lab + (f" : {m.text}" if m.text else "")
+    return lab + (f" : {m.text}" if m.text and quotes else "")
 
 
-def media_phrase(m: Msg) -> str:
-    return MEDIA_LABEL.get(m.kind, "un message").split(" ", 1)[1]
+def quote_event(ev: list, quotes: bool) -> str | None:
+    if len(ev) == 1:
+        return quote_of(ev[0], quotes)
+    c = Counter(m.kind for m in ev)
+    parts = []
+    if c["photo"]:
+        parts.append(f"{c['photo']} {plural(c['photo'], 'photo')}")
+    if c["video"]:
+        parts.append(f"{c['video']} {plural(c['video'], 'vidéo')}")
+    other = len(ev) - c["photo"] - c["video"]
+    if other:
+        parts.append(f"{other} {plural(other, 'média')}")
+    cap = next((m.text for m in ev if m.text), "")
+    return "📸 un album de " + " et ".join(parts) + (f" : {cap}" if cap and quotes else "")
+
+
+def who_when(ev: list, with_time=False) -> str:
+    m = ev[0]
+    return f"{m.who}, le {fdate(m.ts, False)}" + (f" à {m.ts:%H:%M}" if with_time else "")
 
 
 # --------------------------------------------------------------------------- #
@@ -1062,9 +1183,9 @@ def slide_months(st: Stats, i, opts):
     y = s.header("Mois par mois", f"{MOIS[km].capitalize()}, votre mois record")
     bar_chart(s, (M, y, W - M, y + 400), st.months, [m[0].upper() for m in MOIS], km)
     y += 430
-    day, n, _ = st.highlights["busiest"]
-    y = card(s, y, "🏆", "Le jour record", f"{fdate(day).capitalize()}",
-             meta=f"{fnum(n)} messages en une journée") + 22
+    b = st.highlights["busiest"]
+    y = card(s, y, "🏆", "Le jour record", f"{fdate(b['day']).capitalize()}",
+             meta=f"{fnum(b['msgs'])} messages en une journée") + 22
     ln, a, b = st.streak
     if ln >= 2:
         y = card(s, y, "🔥", "La plus longue série", f"{ln} jours d'affilée",
@@ -1303,23 +1424,28 @@ def slide_moments(st: Stats, i, opts):
     s = Slide(i, "moments_forts")
     hl = st.highlights
     y = s.header("Les moments forts", "Les moments qui ont marqué l'année", maxlines=2)
-    day, n, kw = hl["busiest"]
-    meta = f"{fnum(n)} messages"
-    if kw:
-        meta += " · on a parlé de : " + ", ".join(kw)
-    y = card(s, y, "🌋", "Le jour le plus fou", fdate(day).capitalize(), meta=meta) + 22
-    if "funniest" in hl:
-        m, nl = hl["funniest"]
-        q = quote_of(m, opts.quotes)
-        main = None if q else f"{m.who}, le {fdate(m.ts, False)}"
-        meta = (f"{m.who}, le {fdate(m.ts, False)} · " if q else "") + \
-            f"suivi de {nl} éclats de rire"
-        y = card(s, y, "🤣", "Le message qui a le plus fait rire", main, quote=q, meta=meta,
-                 quote_lines=3) + 22
+    b = hl["busiest"]
+    meta = f"{fnum(b['msgs'] - b['media'])} messages"
+    if b["media"]:
+        meta += f" et {fnum(b['media'])} photos ou vidéos"
+    if b["kw"]:
+        meta += " · on a parlé de : " + ", ".join(b["kw"])
+    y = card(s, y, "🌋", "Le jour le plus fou", fdate(b["day"]).capitalize(), meta=meta) + 20
+    for key, icon, label, what in (
+            ("reacted", "🔥", "Le post qui a fait le plus réagir", "réactions"),
+            ("funniest", "🤣", "Le message qui a le plus fait rire", "éclats de rire")):
+        if key not in hl or y > H - 330:
+            continue
+        ev, n, people = hl[key]
+        q = quote_event(ev, opts.quotes)
+        main = None if q else who_when(ev)
+        meta = (who_when(ev) + " · " if q else "") + f"{n} {what}" + \
+            (f" de {people} personnes" if people > 1 else "")
+        y = card(s, y, icon, label, main, quote=q, meta=meta, quote_lines=2, main_size=40) + 20
     name, nb, ts = hl["burst"]
-    if nb >= 5 and y < H - 330:
+    if nb >= 5 and y < H - 300:
         y = card(s, y, "🎤", "Le plus long monologue", f"{name} : {nb} messages d'affilée",
-                 meta=f"le {fdate(ts)}") + 22
+                 meta=f"le {fdate(ts)}", main_size=40) + 20
     return s
 
 
@@ -1327,30 +1453,27 @@ def slide_moments2(st: Stats, i, opts):
     s = Slide(i, "premier_dernier")
     hl = st.highlights
     y = s.header("Du premier au dernier message", "Une année de A à Z", maxlines=2)
-    f, l = hl["first"], hl["last"]
     ql = 2
-    y = card(s, y, "🎬", "Le premier message de l'année",
-             None if opts.quotes else f"{f.who}",
-             quote=quote_of(f, opts.quotes), quote_lines=ql,
-             meta=f"{f.who} · {fdate(f.ts)} à {f.ts:%H:%M}" if opts.quotes else
-             f"{fdate(f.ts)} à {f.ts:%H:%M}", main_size=40) + 20
+
+    def event_card(y, icon, label, ev, with_time=True, main_alt=None):
+        q = quote_event(ev, opts.quotes)
+        m = ev[0]
+        when = f"{fdate(m.ts)}" + (f" à {m.ts:%H:%M}" if with_time else "")
+        return card(s, y, icon, label, None if q else (main_alt or m.who), quote=q, quote_lines=ql,
+                    meta=f"{m.who} · {when}" if q else when, main_size=40) + 20
+
+    y = event_card(y, "🎬", "Les premiers mots de l'année", hl["first"])
     if "comeback" in hl:
-        days, m = hl["comeback"]
-        y = card(s, y, "🔁", f"Le grand retour après {days} jours de silence",
-                 None if opts.quotes else f"{m.who} a relancé la conversation",
-                 quote=quote_of(m, opts.quotes), quote_lines=ql,
-                 meta=f"{m.who} · {fdate(m.ts)}" if opts.quotes else fdate(m.ts), main_size=40) + 20
+        days, ev = hl["comeback"]
+        y = event_card(y, "🔁", f"Le grand retour après {days} jours de silence", ev, False,
+                       f"{ev[0].who} a relancé la conversation")
     if "longest" in hl and y < H - 420:
         m = hl["longest"]
         nw = len(m.text.split())
         y = card(s, y, "📜", "Le plus long message", f"{m.who} : {nw} mots",
                  meta=f"le {fdate(m.ts)}", main_size=40) + 20
     if y < H - 330:
-        y = card(s, y, "🏁", "Le dernier message (pour l'instant)",
-                 None if opts.quotes else f"{l.who}",
-                 quote=quote_of(l, opts.quotes), quote_lines=ql,
-                 meta=f"{l.who} · {fdate(l.ts)} à {l.ts:%H:%M}" if opts.quotes else
-                 f"{fdate(l.ts)} à {l.ts:%H:%M}", main_size=40) + 20
+        y = event_card(y, "🏁", "Les derniers mots (pour l'instant)", hl["last"])
     return s
 
 

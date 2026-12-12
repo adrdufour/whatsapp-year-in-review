@@ -31,6 +31,9 @@ PHRASES = [
 JOKES = ["Le chat a mangé mon devoir, littéralement 🐱", "J'ai dit bonjour à un mannequin dans la vitrine",
          "Mon GPS m'a demandé si j'étais sûr de moi", "J'ai mis le sel dans le café ce matin"]
 LAUGHS = ["mdr", "MDRRR", "ptdr 😂", "😂😂😂", "hahaha", "🤣🤣", "jpp", "mort de rire"]
+CAPTIONS = ["Les photos du week-end 🏖️", "Souvenirs de la rando ⛰️", "Le gâteau d'anniversaire 🎂",
+            "Vue depuis le gîte 😍"]
+REACTIONS = ["Trop beau ❤️", "Magnifique 😍", "Waouh", "😍😍", "Trop bien !", "Bravo 👏"]
 LONG = ("Bon je fais un message un peu long parce qu'il faut vraiment qu'on organise les vacances "
         "correctement cette fois, l'année dernière on s'y est pris trop tard et on a fini dans un "
         "camping sans douche. Donc je propose qu'on vote avant la fin du mois, qu'on fixe un budget "
@@ -72,7 +75,19 @@ def generate(people, start, end, fmt, seed=42):
                 other = rnd.choice([p for p in people if p != who])
                 lines.append(hdr.format(d=t, who=other, txt=rnd.choice(LAUGHS)))
             continue
-        elif r < 0.058:
+        elif r < 0.057:
+            # album : plusieurs photos d'un coup, puis des réactions
+            n = rnd.randint(4, 12)
+            for k in range(n):
+                cap = (" " + rnd.choice(CAPTIONS)) if (k == 0 and fmt == "android") else ""
+                pic = f"IMG-{t:%Y%m%d}-WA{k:04d}.jpg (fichier joint){cap}" if fmt == "android" \
+                    else "\u200eimage omitted"
+                lines.append(hdr.format(d=t, who=who, txt=pic))
+            for other in rnd.sample([p for p in people if p != who], k=min(len(people) - 1, rnd.randint(2, 4))):
+                t += timedelta(seconds=rnd.randint(20, 400))
+                lines.append(hdr.format(d=t, who=other, txt=rnd.choice(REACTIONS)))
+            continue
+        elif r < 0.059:
             txt = LONG
         elif r < 0.07:
             txt = "Regarde ça https://www.example.com/article/" + str(rnd.randint(1, 999))

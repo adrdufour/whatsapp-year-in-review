@@ -29,13 +29,22 @@ dans une conversation WhatsApp ; envoyées ensemble, les images forment un album
 | Chacun son style | mots par message, médias, temps de réponse, conversations lancées, emoji fétiche |
 | Emojis | l'emoji de l'année et le top 10 |
 | Mots | nuage des mots de l'année et « mot signature » de chacun |
-| Moments forts | jour le plus fou, message qui a le plus fait rire, plus long monologue, premier et dernier message, grand retour après un silence |
+| Moments forts | jour le plus fou, post qui a fait le plus réagir, message qui a le plus fait rire, plus long monologue, premiers et derniers mots, grand retour après un silence |
 | Awards | oiseau de nuit, réponse éclair, rire facile, micro d'or, paparazzi, plume d'or, lève-tôt… |
 | Fin | le bilan, et rendez-vous l'année prochaine |
 
-Les moments forts sont repérés **sans IA**, par des règles simples. Par exemple, « le message
-qui a le plus fait rire » est celui qui a été suivi, dans le quart d'heure, du plus grand nombre
-de « mdr », « haha » ou 😂 envoyés par les autres.
+Les moments forts sont repérés **sans IA**, par des règles simples :
+
+- les photos et vidéos envoyées en rafale par la même personne (moins de 3 minutes d'écart)
+  comptent comme **un seul album**, pour ne pas fausser le jour le plus fou ou les monologues ;
+- WhatsApp **n'exporte pas les réactions** (👍 ❤️ 😂 posés sur un message). Le script repère donc
+  les réactions *écrites* (« bravo », « trop beau », « mdr », un emoji seul, un sticker…) et
+  rattache chacune, dans les 3 heures, au message précédent le plus plausible : un album ou une
+  photo pèse plus qu'une réplique, un message proche plus qu'un lointain, et un mot en commun
+  renforce le lien. « Le post qui a fait le plus réagir » est celui qui en a reçu de plus de
+  personnes différentes ; « le message qui a le plus fait rire », pareil avec les seuls rires ;
+- une carte n'apparaît que si le signal est suffisant (au moins 3 réactions, de 3 personnes dans
+  un groupe) : dans un groupe qui réagit surtout avec les réactions WhatsApp, elle peut manquer.
 
 ## Confidentialité
 
@@ -120,7 +129,8 @@ Une ligne mal reconnue ? Ouvre une *issue* avec 3 ou 4 lignes d'export **anonymi
   « média omis ». Le prix « micro d'or » n'apparaît alors pas.
 - WhatsApp limite l'export à environ 40 000 messages sans médias (10 000 avec médias) : pour une
   conversation très active, les mois les plus anciens peuvent manquer.
-- Les mots et les rires sont repérés avec des listes pensées pour le français et l'anglais.
+- Les réactions WhatsApp ne figurent pas dans l'export : seules les réactions écrites sont comptées.
+- Les mots, les rires et les réactions sont repérés avec des listes pensées pour le français et l'anglais.
 
 ## Licence et crédits
 
