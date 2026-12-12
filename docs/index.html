@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WhatsApp — Year in review · ton année en images</title>
+<meta name="description" content="Un script Python libre qui transforme l'export d'une conversation WhatsApp en une douzaine d'images façon Wrapped, à partager dans la conversation. 100 % local.">
+<meta property="og:title" content="WhatsApp — Year in review">
+<meta property="og:description" content="Ton année WhatsApp résumée en images façon Wrapped. Script Python libre, 100 % local.">
+<meta property="og:image" content="https://adrdufour.github.io/whatsapp-year-in-review/og.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0e0c1a">
+<style>
+@font-face { font-family: "Poppins"; font-weight: 400; font-display: swap; src: url("fonts/Poppins-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Poppins"; font-weight: 600; font-display: swap; src: url("fonts/Poppins-SemiBold.ttf") format("truetype"); }
+@font-face { font-family: "Poppins"; font-weight: 800; font-display: swap; src: url("fonts/Poppins-ExtraBold.ttf") format("truetype"); }
+
+:root {
+  --bg: #0e0c1a;
+  --bg2: #17142a;
+  --card: rgba(255,255,255,.06);
+  --line: rgba(255,255,255,.12);
+  --text: #f6f4ff;
+  --muted: rgba(246,244,255,.68);
+  --yellow: #fde047;
+  --pink: #f472b6;
+  --cyan: #67e8f9;
+  --grad: linear-gradient(120deg, #6d28d9 0%, #db2777 50%, #f97316 100%);
+  --radius: 22px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: "Poppins", system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.6; -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+.wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
+
+/* --- barre du haut --- */
+.top { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(14px);
+  background: rgba(14,12,26,.72); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+.brand { font-weight: 800; text-decoration: none; letter-spacing: -.01em; }
+.brand span { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.top nav { display: flex; gap: 22px; font-size: .92rem; font-weight: 600; }
+.top nav a { text-decoration: none; color: var(--muted); }
+.top nav a:hover { color: var(--text); }
+@media (max-width: 640px) { .top nav a:not(.gh) { display: none; } }
+
+/* --- hero --- */
+.hero { position: relative; overflow: hidden; padding: 72px 0 84px; }
+.hero::before, .hero::after { content: ""; position: absolute; border-radius: 50%; filter: blur(90px); opacity: .55; z-index: -1; }
+.hero::before { width: 520px; height: 520px; background: #7c3aed; top: -160px; left: -120px; }
+.hero::after { width: 460px; height: 460px; background: #db2777; bottom: -200px; right: -80px; }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 56px; align-items: center; }
+@media (max-width: 880px) { .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 44px; } .hero { padding-top: 44px; } }
+.kicker { display: inline-block; font-weight: 600; font-size: .78rem; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--yellow); background: rgba(253,224,71,.1); border: 1px solid rgba(253,224,71,.3); padding: 5px 12px; border-radius: 99px; }
+h1 { font-weight: 800; font-size: clamp(2.3rem, 5.6vw, 4.1rem); line-height: 1.06; letter-spacing: -.025em; margin: 18px 0 18px; }
+h1 em { font-style: normal; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lead { font-size: 1.12rem; color: var(--muted); max-width: 34em; margin: 0 0 30px; }
+.ctas { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; text-decoration: none; padding: 13px 22px;
+  border-radius: 14px; border: 1px solid var(--line); transition: transform .15s, background .15s; }
+.btn:hover { transform: translateY(-2px); }
+.btn.primary { background: var(--text); color: var(--bg); border-color: transparent; }
+.btn.ghost { background: var(--card); }
+.btn svg { width: 19px; height: 19px; }
+.badges { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 28px; font-size: .9rem; color: var(--muted); }
+.badges b { color: var(--text); font-weight: 600; }
+
+/* --- téléphone --- */
+.phone { justify-self: center; width: min(330px, 82vw); aspect-ratio: 9 / 18.6; background: #05040b;
+  border-radius: 46px; padding: 14px; box-shadow: 0 0 0 2px #2b2740, 0 40px 80px -20px rgba(0,0,0,.7), 0 0 120px -30px #db2777;
+  position: relative; display: flex; flex-direction: column; }
+.phone::before { content: ""; position: absolute; top: 22px; left: 50%; translate: -50% 0; width: 86px; height: 22px; background: #05040b; border-radius: 99px; z-index: 2; }
+.screen { flex: 1; border-radius: 34px; overflow: hidden; background: #0b141a; display: flex; flex-direction: column; }
+.chatbar { display: flex; align-items: center; gap: 10px; padding: 44px 14px 10px; background: #1f2c34; font-size: .8rem; }
+.avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--grad); display: grid; place-items: center; font-size: .9rem; }
+.chatbar small { display: block; color: #8696a0; font-size: .68rem; line-height: 1.2; }
+.chatbody { flex: 1; padding: 12px 10px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px;
+  background: radial-gradient(circle at 30% 20%, #13222b, #0b141a 70%); }
+.bubble { align-self: flex-end; background: #005c4b; border-radius: 12px 12px 4px 12px; padding: 4px; width: 82%; }
+.carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; border-radius: 9px; scrollbar-width: none; }
+.carousel::-webkit-scrollbar { display: none; }
+.carousel img { flex: 0 0 100%; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; scroll-snap-align: center; display: block; }
+.bubble .meta { display: flex; justify-content: space-between; align-items: center; padding: 4px 4px 0; font-size: .62rem; color: #b7d8cf; }
+.dots { display: flex; gap: 3px; }
+.dots i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.35); }
+.dots i.on { background: #fff; }
+.incoming { align-self: flex-start; background: #1f2c34; border-radius: 12px 12px 12px 4px; padding: 6px 10px; font-size: .74rem; max-width: 75%; }
+.incoming b { color: var(--pink); font-weight: 600; display: block; font-size: .66rem; }
+
+/* --- sections --- */
+section { padding: 84px 0; }
+section.alt { background: var(--bg2); border-block: 1px solid var(--line); }
+h2 { font-weight: 800; font-size: clamp(1.8rem, 3.6vw, 2.6rem); letter-spacing: -.02em; line-height: 1.15; margin: 0 0 12px; }
+.sub { color: var(--muted); margin: 0 0 40px; max-width: 46em; }
+
+/* galerie */
+.tabs { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px; margin-bottom: 26px; }
+.tabs button { font: inherit; font-weight: 600; font-size: .92rem; color: var(--muted); background: none; border: 0; padding: 9px 18px; border-radius: 10px; cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--text); color: var(--bg); }
+.gallery { display: flex; gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 6px 2px 22px; scrollbar-color: rgba(255,255,255,.25) transparent; }
+.gallery[hidden] { display: none; }
+.gallery a { flex: 0 0 min(300px, 76vw); scroll-snap-align: start; border-radius: 18px; overflow: hidden;
+  box-shadow: 0 18px 40px -18px rgba(0,0,0,.8); transition: transform .2s; }
+.gallery a:hover { transform: translateY(-4px); }
+.gallery img { width: 100%; height: auto; display: block; aspect-ratio: 4 / 5; }
+.note { font-size: .88rem; color: var(--muted); margin-top: 6px; }
+
+/* fonctionnalités */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+.feat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 22px 20px; }
+.feat .ic { font-size: 1.7rem; line-height: 1; }
+.feat h3 { font-size: 1.04rem; font-weight: 600; margin: 12px 0 6px; }
+.feat p { margin: 0; color: var(--muted); font-size: .93rem; }
+
+/* étapes */
+.steps { display: grid; gap: 18px; counter-reset: s; }
+.step { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 18px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
+.step::before { counter-increment: s; content: counter(s); width: 48px; height: 48px; border-radius: 14px; background: var(--grad);
+  display: grid; place-items: center; font-weight: 800; font-size: 1.3rem; }
+.step h3 { margin: 4px 0 8px; font-size: 1.15rem; }
+.step p, .step li { color: var(--muted); margin: 0 0 8px; }
+.step ul { margin: 0 0 4px; padding-left: 1.1em; }
+.step strong { color: var(--text); font-weight: 600; }
+@media (max-width: 560px) { .step { grid-template-columns: minmax(0, 1fr); } }
+.code { position: relative; margin-top: 12px; }
+pre { margin: 0; background: #07060e; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; overflow-x: auto;
+  font: .86rem/1.65 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: #e9e6ff; }
+pre .c { color: #8b86a8; }
+.copy { position: absolute; top: 9px; right: 9px; font: 600 .75rem "Poppins", sans-serif; color: var(--text); background: rgba(255,255,255,.1);
+  border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+.copy:hover { background: rgba(255,255,255,.18); }
+
+/* confidentialité */
+.privacy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; }
+@media (max-width: 800px) { .privacy { grid-template-columns: minmax(0, 1fr); } }
+.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.checks li { display: flex; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+.checks li span:first-child { font-size: 1.2rem; }
+.checks small { display: block; color: var(--muted); font-size: .88rem; }
+
+/* options */
+table { width: 100%; border-collapse: collapse; font-size: .93rem; }
+th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; }
+td code { font: .85rem ui-monospace, Menlo, Consolas, monospace; background: rgba(255,255,255,.08); padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
+.table { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.table tr:last-child td { border-bottom: 0; }
+
+@media (max-width: 600px) {
+  pre { padding-top: 42px; }
+  .table thead { display: none; }
+  .table table, .table tbody, .table tr, .table td { display: block; }
+  .table tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .table tr:last-child { border-bottom: 0; }
+  .table td { border: 0; padding: 3px 16px; }
+}
+footer { padding: 46px 0 60px; color: var(--muted); font-size: .88rem; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 30px; justify-content: space-between; }
+footer p { margin: 0; max-width: 40em; }
+
+/* lightbox */
+dialog { border: 0; padding: 0; background: transparent; max-width: min(92vw, 540px); }
+dialog::backdrop { background: rgba(5,4,11,.88); backdrop-filter: blur(4px); }
+dialog img { width: 100%; border-radius: 18px; display: block; }
+dialog form { text-align: center; margin-top: 12px; }
+dialog button { font: 600 .9rem "Poppins", sans-serif; color: var(--text); background: rgba(255,255,255,.12); border: 1px solid var(--line); border-radius: 10px; padding: 8px 18px; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn, .gallery a { transition: none; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">WhatsApp <span>Year in review</span></a>
+    <nav>
+      <a href="#exemples">Exemples</a>
+      <a href="#demarrer">Démarrer</a>
+      <a href="#confidentialite">Confidentialité</a>
+      <a class="gh" href="https://github.com/adrdufour/whatsapp-year-in-review">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <span class="kicker">Script Python libre · 100 % local</span>
+      <h1>Ton année WhatsApp, <em>en une douzaine d'images.</em></h1>
+      <p class="lead">Un script lit l'export d'une conversation (groupe ou à deux) et produit un récap
+        façon « Wrapped » : chiffres, rythme, classements, emojis, moments forts et awards.
+        Il n'y a plus qu'à l'envoyer dans la conversation.</p>
+      <div class="ctas">
+        <a class="btn primary" href="https://github.com/adrdufour/whatsapp-year-in-review">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          Voir sur GitHub
+        </a>
+        <a class="btn ghost" href="#demarrer">Démarrer en 3 étapes</a>
+      </div>
+      <div class="badges">
+        <span>📱 <b>Android & iPhone</b></span>
+        <span>🔒 <b>Aucune donnée envoyée</b></span>
+        <span>⚖️ <b>GPL v3</b></span>
+      </div>
+    </div>
+
+    <div class="phone" aria-label="Aperçu des images dans une conversation WhatsApp">
+      <div class="screen">
+        <div class="chatbar">
+          <div class="avatar">🎉</div>
+          <div>Les Copains<small>Julie, Karim, Paul, Sophie-Anne…</small></div>
+        </div>
+        <div class="chatbody">
+          <div class="incoming"><b>Julie</b>C'est quoi ces images ?? 😂</div>
+          <div class="bubble">
+            <div class="carousel" id="phoneCarousel">
+              <img src="exemples/groupe/01_couverture.jpg" alt="Couverture : 2026, l'année Les Copains">
+              <img src="exemples/groupe/02_chiffres.jpg" alt="Chiffres clés de l'année" loading="lazy">
+              <img src="exemples/groupe/04_rythme.jpg" alt="Carte jour × heure" loading="lazy">
+              <img src="exemples/groupe/05_classement.jpg" alt="Classement des participants" loading="lazy">
+              <img src="exemples/groupe/07_emojis.jpg" alt="Emojis de l'année" loading="lazy">
+              <img src="exemples/groupe/09_moments_forts.jpg" alt="Moments forts" loading="lazy">
+              <img src="exemples/groupe/11_awards_1.jpg" alt="Awards" loading="lazy">
+            </div>
+            <div class="meta"><span class="dots" id="phoneDots"></span><span>21:42 ✓✓</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="exemples" class="alt">
+  <div class="wrap">
+    <h2>Ce que ça donne</h2>
+    <p class="sub">Des images verticales 1080 × 1350 : ce format s'affiche en entier dans une conversation,
+      et WhatsApp regroupe en album les images envoyées ensemble. Deux exemples, générés à partir de conversations fictives.</p>
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" aria-controls="g-groupe" id="t-groupe">Groupe de 6</button>
+      <button role="tab" aria-selected="false" aria-controls="g-duo" id="t-duo">Conversation à deux</button>
+    </div>
+    <div class="gallery" id="g-groupe" role="tabpanel" aria-labelledby="t-groupe" data-dir="groupe"
+         data-files="01_couverture 02_chiffres 03_mois 04_rythme 05_classement 06_styles 07_emojis 08_mots 09_moments_forts 10_premier_dernier 11_awards_1 12_awards_2 13_fin"></div>
+    <div class="gallery" id="g-duo" role="tabpanel" aria-labelledby="t-duo" data-dir="duo" hidden
+         data-files="01_couverture 02_chiffres 03_mois 04_rythme 05_duel 06_emojis 07_mots 08_moments_forts 09_premier_dernier 10_awards_1 11_awards_2 12_fin"></div>
+    <p class="note">Fais défiler horizontalement · clique sur une image pour l'agrandir.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Ce qu'il y a dedans</h2>
+    <p class="sub">Tout est calculé à partir du seul fichier d'export. Les « moments forts » sont repérés par des
+      règles simples, sans intelligence artificielle.</p>
+    <div class="grid">
+      <div class="feat"><div class="ic">🔢</div><h3>Chiffres clés</h3><p>Messages, mots, photos, vocaux, emojis, jours actifs et plus longue série de jours.</p></div>
+      <div class="feat"><div class="ic">🗓️</div><h3>Mois & rythme</h3><p>Le mois record, le jour record, une carte jour × heure et l'heure de pointe.</p></div>
+      <div class="feat"><div class="ic">🏆</div><h3>Classement ou duel</h3><p>Qui écrit le plus ; à deux, un face-à-face statistique ligne par ligne.</p></div>
+      <div class="feat"><div class="ic">✍️</div><h3>Chacun son style</h3><p>Mots par message, temps de réponse, conversations lancées, emoji fétiche.</p></div>
+      <div class="feat"><div class="ic">😂</div><h3>Emojis & mots</h3><p>L'emoji et le mot de l'année, le top 10 et le « mot signature » de chacun.</p></div>
+      <div class="feat"><div class="ic">🌋</div><h3>Moments forts</h3><p>Le jour le plus fou, le message qui a le plus fait rire, le grand retour après un silence…</p></div>
+      <div class="feat"><div class="ic">🦉</div><h3>Awards</h3><p>Oiseau de nuit, réponse éclair, rire facile, micro d'or, paparazzi, lève-tôt…</p></div>
+      <div class="feat"><div class="ic">🎨</div><h3>Pensé pour le mobile</h3><p>Gros chiffres, dégradés vifs, emojis en couleur, texte lisible même après la compression de WhatsApp.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="demarrer" class="alt">
+  <div class="wrap">
+    <h2>Démarrer en 3 étapes</h2>
+    <p class="sub">Il faut Python 3.9 ou plus récent. La seule dépendance est Pillow.</p>
+    <div class="steps">
+      <div class="step"><div>
+        <h3>Installer</h3>
+        <div class="code"><button class="copy">Copier</button><pre>git clone https://github.com/adrdufour/whatsapp-year-in-review.git
+cd whatsapp-year-in-review
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt</pre></div>
+      </div></div>
+      <div class="step"><div>
+        <h3>Exporter la conversation</h3>
+        <ul>
+          <li><strong>Android</strong> : ouvrir la conversation → ⋮ → Plus → Exporter la discussion → <strong>Sans médias</strong>.</li>
+          <li><strong>iPhone</strong> : ouvrir la conversation → toucher le nom en haut → Exporter la discussion → <strong>Sans médias</strong>.</li>
+        </ul>
+        <p>On obtient un <code>.txt</code> ou un <code>.zip</code> : les deux sont acceptés, tout comme le dossier décompressé.</p>
+      </div></div>
+      <div class="step"><div>
+        <h3>Générer, puis partager</h3>
+        <div class="code"><button class="copy">Copier</button><pre>.venv/bin/python whatsapp_year_in_review.py "Discussion WhatsApp avec Les Copains.txt"</pre></div>
+        <p style="margin-top:12px">Les images arrivent dans <code>year_in_review_2026/</code>. Dans WhatsApp : trombone → Galerie →
+          sélectionner les images <strong>dans l'ordre</strong> → activer <strong>HD</strong> → envoyer.</p>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<section id="confidentialite">
+  <div class="wrap privacy">
+    <div>
+      <h2>Tes conversations restent chez toi</h2>
+      <p class="sub" style="margin-bottom:0">Le script tourne sur ton ordinateur et n'envoie le contenu de la conversation nulle part :
+        pas de serveur, pas d'API, pas d'IA en ligne. Le code est ouvert, chacun peut le vérifier.</p>
+    </div>
+    <ul class="checks">
+      <li><span>🔒</span><span>Analyse 100 % locale<small>Le fichier d'export n'est lu que sur ta machine.</small></span></li>
+      <li><span>🔤</span><span>Une seule connexion, pour les polices<small>Poppins et Noto Color Emoji (~11 Mo), téléchargées une fois. <code>--hors-ligne</code> l'évite.</small></span></li>
+      <li><span>🙊</span><span>Citations désactivables<small><code>--sans-citations</code> : aucun message recopié dans les images.</small></span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>Options</h2>
+    <p class="sub">Tout est facultatif : sans option, le script devine l'année, le titre et le format des dates.</p>
+    <div class="table">
+      <table>
+        <thead><tr><th>Option</th><th>Effet</th></tr></thead>
+        <tbody>
+          <tr><td><code>--annee 2026</code></td><td>Année résumée. Par défaut : celle du dernier message, ou la précédente si on est en janvier.</td></tr>
+          <tr><td><code>--titre "Les Copains"</code></td><td>Nom affiché. Par défaut : déduit du nom du fichier ; « A & B » pour une conversation à deux.</td></tr>
+          <tr><td><code>--alias "ancien=nouveau"</code></td><td>Renommer quelqu'un, par exemple un numéro non enregistré. Répétable.</td></tr>
+          <tr><td><code>--exclure "Nom"</code></td><td>Ignorer les messages d'une personne. Répétable.</td></tr>
+          <tr><td><code>--sans-citations</code></td><td>Ne recopier aucun message dans les images.</td></tr>
+          <tr><td><code>--format-date jma</code></td><td>Forcer l'ordre jour/mois/année si la détection se trompe (<code>mja</code>, <code>amj</code>).</td></tr>
+          <tr><td><code>--sortie DOSSIER</code></td><td>Dossier des images.</td></tr>
+          <tr><td><code>--png</code></td><td>PNG au lieu de JPEG.</td></tr>
+          <tr><td><code>--hors-ligne</code></td><td>Ne rien télécharger (polices de secours, emojis non dessinés).</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Code sous licence <a href="https://github.com/adrdufour/whatsapp-year-in-review/blob/main/LICENSE">GNU GPL v3</a>.
+      Polices Poppins et Noto Color Emoji sous <a href="fonts/OFL.txt">SIL Open Font License</a>.</p>
+    <p>Projet indépendant, sans lien avec WhatsApp ni Meta. Les exemples proviennent de conversations fictives.</p>
+  </div>
+</footer>
+
+<dialog id="lightbox">
+  <img alt="">
+  <form method="dialog"><button>Fermer</button></form>
+</dialog>
+
+<script>
+// Galeries
+for (const g of document.querySelectorAll(".gallery")) {
+  for (const f of g.dataset.files.split(" ")) {
+    const src = `exemples/${g.dataset.dir}/${f}.jpg`;
+    const a = Object.assign(document.createElement("a"), { href: src });
+    const img = Object.assign(document.createElement("img"), { src, loading: "lazy", width: 1080, height: 1350,
+      alt: "Exemple : " + f.slice(3).replaceAll("_", " ") });
+    a.append(img);
+    g.append(a);
+  }
+}
+const lb = document.getElementById("lightbox");
+document.addEventListener("click", e => {
+  const a = e.target.closest(".gallery a");
+  if (!a || !lb.showModal) return;
+  e.preventDefault();
+  lb.querySelector("img").src = a.href;
+  lb.querySelector("img").alt = a.querySelector("img").alt;
+  lb.showModal();
+});
+lb.addEventListener("click", e => { if (e.target === lb) lb.close(); });
+
+// Onglets
+const tabs = document.querySelectorAll('[role="tab"]');
+tabs.forEach(t => t.addEventListener("click", () => {
+  tabs.forEach(o => {
+    const on = o === t;
+    o.setAttribute("aria-selected", on);
+    document.getElementById(o.getAttribute("aria-controls")).hidden = !on;
+  });
+}));
+
+// Boutons « Copier »
+for (const b of document.querySelectorAll(".copy")) {
+  b.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(b.nextElementSibling.textContent);
+      b.textContent = "Copié ✓";
+    } catch { b.textContent = "Sélectionne le texte"; }
+    setTimeout(() => (b.textContent = "Copier"), 1600);
+  });
+}
+
+// Carrousel du téléphone
+const car = document.getElementById("phoneCarousel");
+const dots = document.getElementById("phoneDots");
+const n = car.children.length;
+dots.innerHTML = "<i></i>".repeat(n);
+let idx = 0, paused = false;
+const show = i => {
+  idx = (i + n) % n;
+  car.scrollTo({ left: idx * car.clientWidth, behavior: "smooth" });
+};
+car.addEventListener("scroll", () => {
+  const i = Math.round(car.scrollLeft / car.clientWidth);
+  [...dots.children].forEach((d, k) => d.classList.toggle("on", k === i));
+  idx = i;
+}, { passive: true });
+dots.children[0].classList.add("on");
+car.addEventListener("pointerenter", () => (paused = true));
+car.addEventListener("pointerleave", () => (paused = false));
+car.addEventListener("touchstart", () => (paused = true), { passive: true });
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  setInterval(() => { if (!paused && !document.hidden) show(idx + 1); }, 2600);
+}
+</script>
+</body>
+</html>

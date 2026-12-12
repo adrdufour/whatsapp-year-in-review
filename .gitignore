@@ -1,0 +1,13 @@
+# Environnement
+.venv/
+__pycache__/
+*.pyc
+
+# Données personnelles : exports WhatsApp et images générées (ne jamais publier)
+Discussion WhatsApp*
+WhatsApp Chat*
+Conversation WhatsApp*
+_chat.txt
+*.zip
+year_in_review_*/
+exemples/conversations/
